@@ -1,0 +1,323 @@
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+scope = [
+    "https://spreadsheets.google.com/feeds",
+    "https://www.googleapis.com/auth/drive"
+]
+creds = ServiceAccountCredentials.from_json_keyfile_name(
+    "credentials.json", scope
+)
+client = gspread.authorize(creds)
+sheet = client.open("QL_KTX")
+sheet_phong = sheet.worksheet("phong")
+sheet_sv = sheet.worksheet("sinhvien")
+sheet_hd = sheet.worksheet("hoadon")
+
+students = []
+rooms = []
+hoa_don = []
+print("==== HỆ THỐNG QUẢN LÍ KÍ TÚC XÁ SINH VIÊN ====")
+
+def them_phong():
+    toa_nha = str(input("\033[1;34mNhập tòa nhà(A-F): \033[0m"))
+    so_tang = int(input("\033[1;34mNhập số tầng(1-4): \033[0m"))
+    if so_tang > 4:
+        print("\033[1;31mSố tầng không hợp lệ\033[0m")
+    so_phong = int(input("\033[1;34mNhập số phòng(1-12): \033[0m"))
+    if so_phong > 12:
+        print("\033[1;31mSố phòng không hợp lệ!\033[0m")
+    so_giuong = int(input("\033[1;34mNhập số giường(1-12): \033[0m"))
+    if so_giuong > 12:
+        print("\033[1;31mSố giường không hợp lệ!\033[0m")
+    tinh_trang = input("\033[1;34mTình trạng (đầy/trống): \033[0m")
+    rooms.append({
+        "so_phong": so_phong,
+        "so_giuong": so_giuong,
+        "tinh_trang": tinh_trang,
+        "toa_nha": toa_nha,
+        "so_tang": so_tang,
+    })
+    print("Đã thêm phòng thành công!")
+
+def sua_phong():
+    fix_phong = int(input("\033[1;34mNhập số phòng cần sửa: \033[0m"))
+    for phong in rooms:
+        if phong["so_phong"] == fix_phong:
+            print(f"Nhập thông tin mới của phòng {fix_phong}")
+            so_giuong = input(f"Số giường ({phong['so_giuong']}): ")
+            tinh_trang = input(f"Tình trạng ({phong['tinh_trang']}): ")
+            toa_nha = input(f"Tòa nhà ({phong['toa_nha']}): ")
+            phong["so_giuong"] = int(so_giuong) if so_giuong else phong["so_giuong"]
+            phong["tinh_trang"] = tinh_trang if tinh_trang else phong["tinh_trang"]
+            phong["toa_nha"] = toa_nha if toa_nha else phong["toa_nha"]
+            print("Đã cập nhật phòng!")
+            return
+    print("\033[1;31mKhông tìm thấy phòng!\033[0m")
+
+def xoa_phong():
+    so_phong = int(input("\033[1;34mNhập số phòng cần xóa: \033[0m"))
+    for r in rooms:
+        if r["so_phong"] == so_phong:
+            rooms.remove(r)
+            print("Đã xóa phòng thành công!")
+            return
+    print("\033[1;31mKhông tìm thấy phòng!\033[0m")
+
+def xem_phong():
+    print("\n=== Danh sách phòng ===")
+    if not rooms:
+        print("\033[1;31mPhòng đang trống\033[0m")
+        return
+    rooms.sort(key=lambda r: r["so_phong"])
+    for r in rooms:
+        print(f"{r['so_phong']} | {r['so_giuong']} giường | {r['tinh_trang']} | {r['toa_nha']}")
+
+def chuyen_phong():
+    masv = int(input("\033[1;34mNhập mã sinh viên cần chuyển phòng: \033[0m"))
+    sv = next((s for s in students if s["student_id"] == masv), None)
+    if not sv:
+        print("\033[1;31mKhông tìm thấy sinh viên!\033[0m")
+        return
+    print(f"Sinh viên {sv['student_name']} , Phòng hiện tại đang ở: {sv['room_id']}")
+    phong_moi = input("\033[1;34mNhập phòng mới: \033[0m")
+    sv["room_id"] = phong_moi
+    print("Đã chuyển phòng thành công!")
+
+def them_students():
+    student_name = input("\033[1;34mNhập tên sinh viên: \033[0m")
+    student_id = int(input(f"\033[1;34mNhập mã của sinh viên {student_name}: \033[0m"))
+    room_id = input(f"\033[1;34mNhập phòng {student_name} đang ở: \033[0m")
+    students.append({
+        "student_name": student_name,
+        "student_id": student_id,
+        "room_id": room_id,
+    })
+    print("Đã thêm sinh viên thành công!")
+
+def delete_students():
+    xoasv = int(input("\033[1;34mNhập mã của sinh viên muốn xóa: \033[0m"))
+    for a in students:
+        if a["student_id"] == xoasv:
+            students.remove(a)
+            print(f"Sinh viên có mã {xoasv} đã bị xóa khỏi hệ thống!")
+            return
+    print(f"\033[1;31mKhông tìm thấy sinh viên có mã {xoasv} trong hệ thống!\033[0m")
+
+def show_students():
+    print("=== Danh sách sinh viên ===")
+    if not students:
+        print("\033[1;31mDanh sách sinh viên trống!\033[0m")
+        return
+    students.sort(key=lambda s: s["student_id"])
+    for s in students:
+        print(f"{s['student_id']} | {s['student_name']} | Phòng: {s['room_id']}")
+
+def search_students():
+    timsv = input("\033[1;34mNhập tên hoặc mã sinh viên của sinh viên cần tìm: \033[0m")
+    found = False
+    for s in students:
+        if timsv in str(s["student_name"]) or timsv in str(s["student_id"]):
+            print(f"{s['student_id']} | {s['student_name']} | Phòng: {s['room_id']}")
+            found = True
+    if not found:
+        print("\033[1;31mKhông tìm thấy sinh viên nào!\033[0m")
+
+def tinh_tiennuoc(m3):
+    g1,g2,g3,g4,g5 = 4000,6000,8000,10000,12000
+    if m3 <= 5:
+       tiennuoc = m3*g1
+    elif m3 <= 10:
+        tiennuoc = 5*g1 + (m3-5)*g2
+    elif m3 <= 20:
+        tiennuoc = 5*g1 + 5*g2 + (m3-10)*g3
+    elif m3 <= 30:
+        tiennuoc = 5*g1 + 5*g2 + 10*g3 + (m3-20)*g4
+    else:
+        tiennuoc = 5*g1 + 5*g2 + 10*g3 + 10*g4 + (m3-30)*g5
+    return tiennuoc
+
+def tinh_tiendien(kwh):
+    g1,g2,g3,g4,g5,g6 = 1800,1900,2200,2700,3050,3200
+    if kwh <= 50:
+       tiendien = kwh*g1
+    elif kwh <= 100:
+        tiendien =  50*g1 + (kwh-50)*g2
+    elif kwh <= 200:
+        tiendien = 50*g1 + 50*g2 + (kwh-100)*g3
+    elif kwh <= 300:
+        tiendien = 50*g1 + 50*g2 + 100*g3 + (kwh-200)*g4
+    elif kwh <= 400:
+        tiendien = 50*g1 + 50*g2 + 100*g3 + 100*g4 + (kwh-300)*g5
+    else:
+        tiendien = 50*g1 + 50*g2 + 100*g3 + 100*g4 + 100*g5 + (kwh-400)*g6
+    return tiendien
+
+def taosua_hoadon():
+    so_phong = int(input("\033[1;34mNhập số phòng: \033[0m"))
+    kwh = int(input(f"\033[1;34mNhập số điện(kwh) của phòng {so_phong}: \033[0m"))
+    m3 = int(input(f"\033[1;34mNhập số nước(m3) của phòng {so_phong}: \033[0m"))
+    dien = tinh_tiendien(kwh)
+    nuoc = tinh_tiennuoc(m3)
+    hoa_don.append({"so_phong": so_phong, "dien": dien, "nuoc": nuoc})
+    print("Đã lưu thành công!")
+
+def xem_hoadon():
+    print("=== Danh sách hóa đơn ===")
+    if not hoa_don:
+        print("\033[1;31mChưa có hóa đơn nào!\033[0m")
+        return
+    for h in hoa_don:
+        tong = h["dien"] + h["nuoc"]
+        print(f"Phòng {h['so_phong']} | Điện: {h['dien']} | Nước: {h['nuoc']} | Tổng: {tong}")
+
+def load_phong_from_sheet():
+    global rooms
+    rooms = []
+    for r in sheet_phong.get_all_records():
+        rooms.append({
+            "so_phong": r["so_phong"],
+            "toa_nha": r["toa_nha"],
+            "so_tang": r["so_tang"],
+            "so_giuong": r["so_giuong"],
+            "tinh_trang": r["tinh_trang"]
+        })
+
+def load_sinhvien_from_sheet():
+    global students
+    students = []
+    for s in sheet_sv.get_all_records():
+        students.append({
+            "student_id": s["student_id"],
+            "student_name": s["student_name"],
+            "room_id": s["room_id"]
+        })
+
+def load_hoadon_from_sheet():
+    global hoa_don
+    hoa_don = []
+    for h in sheet_hd.get_all_records():
+        hoa_don.append({
+            "so_phong": h["so_phong"],
+            "dien": h["dien"],
+            "nuoc": h["nuoc"]
+        })
+
+def save_phong_to_sheet():
+    sheet_phong.clear()
+    sheet_phong.append_row(
+        ["so_phong", "toa_nha", "so_tang", "so_giuong", "tinh_trang"]
+    )
+    for r in rooms:
+        sheet_phong.append_row([
+            r["so_phong"], r["toa_nha"], r["so_tang"],
+            r["so_giuong"], r["tinh_trang"]
+        ])
+
+def save_sinhvien_to_sheet():
+    sheet_sv.clear()
+    sheet_sv.append_row(["student_id", "student_name", "room_id"])
+    for s in students:
+        sheet_sv.append_row([
+            s["student_id"], s["student_name"], s["room_id"]
+        ])
+
+def save_hoadon_to_sheet():
+    sheet_hd.clear()
+    sheet_hd.append_row(["so_phong", "dien", "nuoc", "tong"])
+    for h in hoa_don:
+        sheet_hd.append_row([
+            h["so_phong"], h["dien"], h["nuoc"], h["dien"] + h["nuoc"]
+        ])
+
+def  save_to_google_sheet():
+    save_phong_to_sheet()
+    save_sinhvien_to_sheet()
+    save_hoadon_to_sheet()
+    print("Đã lưu toàn bộ dữ liệu lên Google Sheet")
+
+def menu_phong():
+    while True:
+        print("\n--- QUẢN LÍ PHÒNG ---")
+        print("1. Thêm phòng")
+        print("2. Sửa phòng")
+        print("3. Xóa phòng")
+        print("4. Chuyển phòng")
+        print("5. Xem danh sách phòng")
+        print("0. Quay lại menu chính")
+        choice = input("\033[1;34mChọn chức năng: \033[0m")
+        if choice == "1": 
+            them_phong()
+        elif choice == "2":
+            sua_phong()
+        elif choice == "3":
+            xoa_phong()
+        elif choice == "4":
+            chuyen_phong()
+        elif choice == "5":
+            xem_phong()
+        elif choice == "0": 
+            break
+        else: print("\033[1;31mLựa chọn không hợp lệ!\033[0m")
+
+def menu_sinhvien():
+    while True:
+        print("\n--- QUẢN LÍ SINH VIÊN ---")
+        print("1. Thêm sinh viên")
+        print("2. Xóa sinh viên")
+        print("3. Xem danh sách sinh viên")
+        print("4. Tìm kiếm sinh viên")
+        print("0. Quay lại menu chính")
+        choice = input("\033[1;34mChọn chức năng: \033[0m")
+        if choice == "1":
+            them_students()
+        elif choice == "2":
+            delete_students()
+        elif choice == "3":
+            show_students()
+        elif choice == "4":
+            search_students()
+        elif choice == "0": break
+        else: print("\033[1;31mLựa chọn không hợp lệ!\033[0m")
+
+def menu_hoadon():
+    while True:
+        print("\n--- QUẢN LÍ HÓA ĐƠN ---")
+        print("1. Tạo / Chỉnh sửa hóa đơn")
+        print("2. Xem lại các hóa đơn đã lưu")
+        print("0. Thoát")
+        choice = input("\033[1;34mChọn chức năng: \033[0m")
+        if choice == "1":
+            taosua_hoadon()
+        elif choice == "2":
+            xem_hoadon()
+        elif choice == "0": break
+        else: print("\033[1;31mLựa chọn không hợp lệ!\033[0m")
+        
+def main_menu():
+    while True:
+        print("\n=== MENU CHÍNH ===")
+        print("1. Quản lí phòng")
+        print("2. Quản lí sinh viên")
+        print("3. Quản lí hóa đơn")
+        print("4. Lưu dữ liệu lên Google Sheet")
+        print("0. Thoát chương trình")
+        choice = input("\033[1;34mChọn chức năng: \033[0m")
+        if choice == "1":
+            menu_phong()
+        elif choice == "2": 
+            menu_sinhvien()
+        elif choice == "3":
+            menu_hoadon()
+        elif choice == "4":
+            save_to_google_sheet()
+        elif choice == "0":
+            print("Bái bai!")
+            break
+        else:
+            print("\033[1;31mLựa chọn không hợp lệ!\033[0m")        
+
+load_phong_from_sheet()
+load_sinhvien_from_sheet()
+load_hoadon_from_sheet()
+
+main_menu()
